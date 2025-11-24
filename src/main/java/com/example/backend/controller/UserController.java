@@ -36,26 +36,31 @@ import lombok.extern.slf4j.Slf4j;
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
-
+    
     private final UserService userService;
     private final SecurityUtil securityUtil;
     private final JwtUtil jwtUtil;
-
+    
     @PostMapping("/register")
     public ResponseEntity<Profile> register(@Valid @RequestBody RegistrationRequest request) {
         Profile profile = userService.register(request);
-        return ResponseEntity.created(URI.create("/api/users/" + profile.getNickname())).body(profile);
+        return ResponseEntity
+                .created(URI.create("/api/users/" + profile.getNickname()))
+                .body(profile);
     }
-
+    
     @GetMapping("/availability")
-    public ResponseEntity<Map<String, Boolean>> checkAvailability(@RequestParam AvailabilityType type, @RequestParam String value) {
+    public ResponseEntity<Map<String, Boolean>> checkAvailability(
+            @RequestParam AvailabilityType type,
+            @RequestParam String value
+    ) {
         boolean isAvailable = switch (type) {
             case NICKNAME -> userService.isNicknameAvailable(value);
             case EMAIL    -> userService.isEmailAvailable(value);
         };
         return ResponseEntity.ok(Map.of("isAvailable", isAvailable));
     }
-
+    
     @GetMapping("/account")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Profile> getAccount(Authentication authentication) {
@@ -63,44 +68,55 @@ public class UserController {
         Profile profile = userService.getUserByEmail(email)
                 .orElseThrow(() -> new NotFoundException("User not found"));
         return ResponseEntity.ok()
-            .cacheControl(CacheControl.noStore())
-            .header("Pragma", "no-cache").header("Expires", "0")
-            .body(profile);
+                .cacheControl(CacheControl.noStore())
+                .header("Pragma", "no-cache")
+                .header("Expires", "0")
+                .body(profile);
     }
-
+    
     @PatchMapping("/account")
-    @PreAuthorize("#request != null and isAuthenticated()")
-    public ResponseEntity<Void> updateAccount(@Valid @RequestBody UpdateRequest request, Authentication authentication) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> updateAccount(
+            @Valid @RequestBody UpdateRequest request,
+            Authentication authentication
+    ) {
         log.info("request={}", request);
         String email = securityUtil.requirePrincipalEmail(authentication);
         userService.updateUser(email, request);
         return ResponseEntity.noContent().build();
     }
-
+    
     @DeleteMapping("/account")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Void> deleteAccount(Authentication authentication, HttpServletResponse response) {
+    public ResponseEntity<Void> deleteAccount(
+            Authentication authentication,
+            HttpServletResponse response
+    ) {
         String email = securityUtil.requirePrincipalEmail(authentication);
         userService.deleteUser(email);
         jwtUtil.clearJwtCookie(response);
         return ResponseEntity.noContent().build();
     }
-
-    /* 비밀번호 변경은 타 정보와 다르게 추가 검증 必. 동일 리소스에도 행위의 민감도는 다름.    */
+    
     @PatchMapping("/account/password")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
-        Authentication authentication,
-        HttpServletResponse httpRes) {
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication,
+            HttpServletResponse httpRes
+    ) {
         String email = securityUtil.requirePrincipalEmail(authentication);
         userService.changePasswordWithCurrentCheck(
-            email, request.getCurrentPassword(), request.getPassword(), request.getConfirmPassword()
+                email,
+                request.getCurrentPassword(),
+                request.getPassword(),
+                request.getConfirmPassword()
         );
         jwtUtil.clearJwtCookie(httpRes);
         return ResponseEntity.noContent()
-            .header("Cache-Control", "no-store")
-            .header("Pragma", "no-cache")
-            .header("Expires", "0")
-            .build();
+                .header("Cache-Control", "no-store")
+                .header("Pragma", "no-cache")
+                .header("Expires", "0")
+                .build();
     }
 }
