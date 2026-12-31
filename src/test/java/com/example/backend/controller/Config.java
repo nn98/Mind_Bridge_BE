@@ -37,7 +37,8 @@ class TestSecurityConfig {
 								// Chat 공개 엔드포인트 (FastAPI ↔ Spring)
 								"/api/chat/session/save",
 								"/api/chat/message/save",
-								"/api/chat/analysis/search"
+								"/api/chat/analysis/search",
+								"/api/auth/social/**"
 						).permitAll()
 						.anyRequest().authenticated()
 				)
